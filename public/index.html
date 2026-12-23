@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroDune V2 | North Sinai Sand & Silica Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <header class="border-b border-slate-800 px-6 py-4 flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-amber-400">AeroDune V2</h1>
+      <p id="subtitle" class="text-xs text-slate-400">محاكاة زحف الرمال واقتصاديات السيليكا - شمال سيناء</p>
+    </div>
+    <button onclick="toggleLang()" id="langBtn" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-sm border border-slate-700">
+      English
+    </button>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Controls -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
+      <h2 id="controlsTitle" class="text-lg font-semibold text-amber-300">معاملات المحاكاة</h2>
+
+      <div>
+        <label class="flex justify-between text-sm mb-1">
+          <span id="windLabel">سرعة الرياح (10م)</span>
+          <span id="windVal" class="text-amber-400 font-mono">11.5 m/s</span>
+        </label>
+        <input id="wind" type="range" min="4" max="22" step="0.5" value="11.5" class="w-full accent-amber-400" oninput="updateLabels()" />
+      </div>
+
+      <div>
+        <label class="flex justify-between text-sm mb-1">
+          <span id="daysLabel">مدة المحاكاة (أيام)</span>
+          <span id="daysVal" class="text-amber-400 font-mono">30</span>
+        </label>
+        <input id="days" type="range" min="7" max="180" step="1" value="30" class="w-full accent-amber-400" oninput="updateLabels()" />
+      </div>
+
+      <div>
+        <label class="flex justify-between text-sm mb-1">
+          <span id="wbLabel">كفاءة مصدات الرياح</span>
+          <span id="wbVal" class="text-amber-400 font-mono">0%</span>
+        </label>
+        <input id="wb" type="range" min="0" max="0.75" step="0.05" value="0" class="w-full accent-amber-400" oninput="updateLabels()" />
+      </div>
+
+      <div>
+        <label id="scenarioLabel" class="block text-sm mb-1">السيناريو الاقتصادي</label>
+        <select id="scenario" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm">
+          <option value="conservative">Conservative / متحفظ</option>
+          <option value="base" selected>Base / أساسي</option>
+          <option value="optimistic">Optimistic / متفائل</option>
+        </select>
+      </div>
+
+      <button onclick="runSim()" id="runBtn" class="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition">
+        تشغيل المحاكاة
+      </button>
+    </section>
+
+    <!-- Results & Chart -->
+    <section class="lg:col-span-2 space-y-6">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p id="kpi1Label" class="text-xs text-slate-400">معدل التدفق</p>
+          <p id="kpiFlux" class="text-xl font-bold text-amber-400 mt-1">--</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p id="kpi2Label" class="text-xs text-slate-400">الحجم المتحرك</p>
+          <p id="kpiVol" class="text-xl font-bold text-sky-400 mt-1">--</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p id="kpi3Label" class="text-xs text-slate-400">نسبة الخفض</p>
+          <p id="kpiRed" class="text-xl font-bold text-emerald-400 mt-1">--</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p id="kpi4Label" class="text-xs text-slate-400">القيمة المضافة</p>
+          <p id="kpiVal" class="text-xl font-bold text-purple-400 mt-1">--</p>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div id="chart" class="w-full h-80"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let lang = 'ar';
+    const dict = {
+      ar: {
+        subtitle: 'محاكاة زحف الرمال واقتصاديات السيليكا - شمال سيناء',
+        langBtn: 'English',
+        controlsTitle: 'معاملات المحاكاة',
+        windLabel: 'سرعة الرياح (10م)',
+        daysLabel: 'مدة المحاكاة (أيام)',
+        wbLabel: 'كفاءة مصدات الرياح',
+        scenarioLabel: 'السيناريو الاقتصادي',
+        runBtn: 'تشغيل المحاكاة',
+        kpi1Label: 'معدل التدفق (m³/m/day)',
+        kpi2Label: 'الحجم المتحرك (m³/m)',
+        kpi3Label: 'نسبة الخفض',
+        kpi4Label: 'القيمة المضافة (مليار $)'
+      },
+      en: {
+        subtitle: 'North Sinai Sand Encroachment & Silica Economics Simulator',
+        langBtn: 'العربية',
+        controlsTitle: 'Simulation Parameters',
+        windLabel: 'Wind Speed (10m)',
+        daysLabel: 'Duration (Days)',
+        wbLabel: 'Windbreak Efficiency',
+        scenarioLabel: 'Economic Scenario',
+        runBtn: 'Run Simulation',
+        kpi1Label: 'Sand Flux (m³/m/day)',
+        kpi2Label: 'Total Volume (m³/m)',
+        kpi3Label: 'Flux Reduction',
+        kpi4Label: 'Net Value-Add ($B)'
+      }
+    };
+
+    function toggleLang() {
+      lang = lang === 'ar' ? 'en' : 'ar';
+      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      document.documentElement.lang = lang;
+      const d = dict[lang];
+      Object.keys(d).forEach(k => {
+        const el = document.getElementById(k);
+        if (el) el.textContent = d[k];
+      });
+    }
+
+    function updateLabels() {
+      document.getElementById('windVal').textContent = `${document.getElementById('wind').value} m/s`;
+      document.getElementById('daysVal').textContent = document.getElementById('days').value;
+      document.getElementById('wbVal').textContent = `${Math.round(document.getElementById('wb').value * 100)}%`;
+    }
+
+    async function runSim() {
+      const res = await fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wind_speed_10m: parseFloat(document.getElementById('wind').value),
+          days: parseInt(document.getElementById('days').value),
+          windbreak_reduction: parseFloat(document.getElementById('wb').value),
+          scenario: document.getElementById('scenario').value
+        })
+      });
+      const data = await res.json();
+      document.getElementById('kpiFlux').textContent = data.flux_m3_per_m_day;
+      document.getElementById('kpiVol').textContent = data.total_vol_m3_per_m;
+      document.getElementById('kpiRed').textContent = `${data.flux_reduction_pct}%`;
+      document.getElementById('kpiVal').textContent = `$${data.net_value_add_usd_b}B`;
+
+      Plotly.newPlot('chart', [
+        { x: data.x_meters, y: data.initial_elevation, name: 'Initial Profile', line: { color: '#94a3b8', dash: 'dash' } },
+        { x: data.x_meters, y: data.final_elevation, name: 'Migrated Dune', fill: 'tozeroy', line: { color: '#f59e0b' } }
+      ], {
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        font: { color: '#cbd5e1' },
+        margin: { t: 20, r: 20, b: 40, l: 45 },
+        xaxis: { title: 'Distance (m)', gridcolor: '#1e293b' },
+        yaxis: { title: 'Elevation (m)', gridcolor: '#1e293b' }
+      }, { responsive: true });
+    }
+
+    updateLabels();
+    runSim();
+  </script>
+</body>
+</html>
